@@ -1,0 +1,100 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  body {
+    @apply bg-pos-bg text-pos-text antialiased;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    overscroll-behavior: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  * {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+
+  input, textarea {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+}
+
+@layer components {
+  .pos-btn {
+    @apply min-h-touch min-w-touch flex items-center justify-center rounded-xl font-semibold
+           transition-all duration-150 active:scale-95 disabled:opacity-50 disabled:active:scale-100
+           px-4 py-3 text-pos-base;
+  }
+
+  .pos-btn-primary {
+    @apply pos-btn bg-pos-primary text-white hover:bg-pos-primary-dark;
+  }
+
+  .pos-btn-success {
+    @apply pos-btn bg-pos-success text-white hover:bg-green-700;
+  }
+
+  .pos-btn-danger {
+    @apply pos-btn bg-pos-danger text-white hover:bg-red-700;
+  }
+
+  .pos-btn-warning {
+    @apply pos-btn bg-pos-warning text-white hover:bg-amber-700;
+  }
+
+  .pos-btn-outline {
+    @apply pos-btn border-2 border-pos-border bg-white text-pos-text hover:bg-gray-50;
+  }
+
+  .pos-btn-ghost {
+    @apply pos-btn bg-transparent text-pos-text hover:bg-gray-100;
+  }
+
+  .pos-card {
+    @apply bg-pos-surface rounded-2xl border border-pos-border shadow-sm;
+  }
+
+  .pos-input {
+    @apply w-full min-h-touch rounded-xl border border-pos-border px-4 py-3 text-pos-base
+           bg-white focus:outline-none focus:ring-2 focus:ring-pos-primary focus:border-transparent
+           placeholder:text-pos-text-secondary;
+  }
+
+  .pos-badge {
+    @apply inline-flex items-center rounded-full px-3 py-1 text-pos-xs font-semibold;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    @apply bg-gray-300 rounded-full;
+  }
+}
+
+@media print {
+  body {
+    background: white !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+}
