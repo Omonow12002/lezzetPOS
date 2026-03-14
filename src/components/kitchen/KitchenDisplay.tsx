@@ -26,11 +26,19 @@ interface KitchenItem {
 export default function KitchenDisplay({ restaurantId }: { restaurantId: string }) {
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
-    const data = await getKitchenOrders(restaurantId);
-    setOrders(data as unknown as KitchenOrder[]);
-    setLoading(false);
+    try {
+      setError(null);
+      const data = await getKitchenOrders(restaurantId);
+      setOrders(data as unknown as KitchenOrder[]);
+    } catch (err) {
+      console.error('[KitchenDisplay] Error loading orders:', err);
+      setError('Siparişler yüklenirken bir hata oluştu. Lütfen sayfayı yenileyin.');
+    } finally {
+      setLoading(false);
+    }
   }, [restaurantId]);
 
   useEffect(() => {
@@ -70,6 +78,20 @@ export default function KitchenDisplay({ restaurantId }: { restaurantId: string 
           </form>
         </div>
       </div>
+
+      {error && (
+        <div className="p-6 bg-red-900 border-b-2 border-red-700">
+          <div className="text-center">
+            <p className="text-red-200 mb-4">{error}</p>
+            <button
+              onClick={loadOrders}
+              className="px-4 py-2 bg-red-700 hover:bg-red-600 rounded-lg text-white font-medium transition-colors"
+            >
+              Tekrar Yükle
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center h-[80vh]">

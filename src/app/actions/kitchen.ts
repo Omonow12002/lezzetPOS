@@ -6,38 +6,114 @@ import { getStaffSession } from '@/lib/auth';
 export async function getKitchenOrders(restaurantId?: string) {
   const session = await getStaffSession();
   const rid = restaurantId || session?.restaurant_id;
-  if (!rid) return [];
+  if (!rid) {
+    console.log('[Kitchen] No restaurant ID available');
+    return [];
+  }
 
   const supabase = createServiceClient();
-  const { data, error } = await supabase
-    .from('orders')
-    .select(`
-      id,
-      status,
-      created_at,
-      table:tables(table_number),
-      items:order_items(
-        id,
-        menu_item_name,
-        quantity,
-        notes,
-        status,
-        sent_to_kitchen_at,
-        modifiers:order_item_modifiers(modifier_name)
-      )
-    `)
-    .eq('restaurant_id', rid)
-    .in('status', ['sent_to_kitchen', 'preparing'])
-    .order('created_at', { ascending: true });
 
-  if (error) return [];
+  try {
+    // Step 1: Fetch orders with basic info
+    console.log('[Kitchen] Fetching orders for restaurant:', rid);
+    const { data: orders, error: ordersError } = await supabase
+      .from('orders')
+      .select('id, status, created_at, table_id')
+      .eq('restaurant_id', rid)
+      .in('status', ['sent_to_kitchen', 'preparing'])
+      .order('created_at', { ascending: true });
 
-  return (data || []).map((order: Record<string, unknown>) => ({
-    ...order,
-    items: ((order.items as Array<Record<string, unknown>>) || []).filter(
-      (item) => item.status === 'sent_to_kitchen' || item.status === 'preparing'
-    ),
-  })).filter((order: { items: unknown[] }) => order.items.length > 0);
+    if (ordersError) {
+      console.error('[Kitchen] Error fetching orders:', ordersError);
+      return [];
+    }
+
+    if (!orders || orders.length === 0) {
+      console.log('[Kitchen] No orders found with status sent_to_kitchen or preparing');
+      return [];
+    }
+
+    console.log(`[Kitchen] Found ${orders.length} orders`);
+
+    // Step 2: Fetch order items for these orders
+    const orderIds = orders.map((o: any) => o.id);
+    const { data: items, error: itemsError } = await supabase
+      .from('order_items')
+      .select('id, order_id, menu_item_name, quantity, notes, status, sent_to_kitchen_at')
+      .in('order_id', orderIds)
+      .in('status', ['sent_to_kitchen', 'preparing']);
+
+    if (itemsError) {
+      console.error('[Kitchen] Error fetching order items:', itemsError);
+      return [];
+    }
+
+    console.log(`[Kitchen] Found ${items?.length || 0} items across orders`);
+
+    // Step 3: Fetch modifiers for items
+    const itemIds = items?.map((i: any) => i.id) || [];
+    let modifiersMap = new Map();
+
+    if (itemIds.length > 0) {
+      const { data: modifiers, error: modifiersError } = await supabase
+        .from('order_item_modifiers')
+        .select('order_item_id, modifier_name')
+        .in('order_item_id', itemIds);
+
+      if (modifiersError) {
+        console.warn('[Kitchen] Error fetching modifiers (non-critical):', modifiersError);
+      } else {
+        console.log(`[Kitchen] Found ${modifiers?.length || 0} modifiers`);
+        (modifiers || []).forEach((m: any) => {
+          if (!modifiersMap.has(m.order_item_id)) {
+            modifiersMap.set(m.order_item_id, []);
+          }
+          modifiersMap.get(m.order_item_id).push(m);
+        });
+      }
+    }
+
+    // Step 4: Fetch table info
+    const tableIds = orders.map((o: any) => o.table_id).filter((id: any) => id);
+    let tablesMap = new Map();
+
+    if (tableIds.length > 0) {
+      const { data: tables, error: tablesError } = await supabase
+        .from('tables')
+        .select('id, table_number')
+        .in('id', tableIds);
+
+      if (tablesError) {
+        console.warn('[Kitchen] Error fetching tables (non-critical):', tablesError);
+      } else {
+        (tables || []).forEach((t: any) => {
+          tablesMap.set(t.id, t.table_number);
+        });
+      }
+    }
+
+    // Step 5: Reconstruct the response data structure
+    const result = orders
+      .map((order: any) => ({
+        id: order.id,
+        status: order.status,
+        created_at: order.created_at,
+        table: order.table_id ? { table_number: tablesMap.get(order.table_id) || 'N/A' } : null,
+        items: (items || [])
+          .filter((item: any) => item.order_id === order.id)
+          .map((item: any) => ({
+            ...item,
+            modifiers: modifiersMap.get(item.id) || [],
+          })),
+      }))
+      .filter((order: any) => order.items.length > 0);
+
+    console.log(`[Kitchen] Returning ${result.length} orders with items to kitchen display`);
+    return result;
+  } catch (err) {
+    console.error('[Kitchen] Unexpected error in getKitchenOrders:', err);
+    return [];
+  }
 }
 
 export async function updateKitchenItemStatus(

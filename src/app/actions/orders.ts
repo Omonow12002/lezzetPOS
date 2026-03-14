@@ -119,23 +119,48 @@ export async function addItemsToOrder(orderId: string, items: CartItem[]) {
 
 export async function sendToKitchen(orderId: string) {
   const session = await getStaffSession();
-  if (!session) return { error: 'Oturum bulunamadı' };
+  if (!session) {
+    console.error('[Orders] sendToKitchen: No session found');
+    return { error: 'Oturum bulunamadı' };
+  }
 
   const supabase = createServiceClient();
   const now = new Date().toISOString();
 
-  await supabase
-    .from('order_items')
-    .update({ status: 'sent_to_kitchen', sent_to_kitchen_at: now })
-    .eq('order_id', orderId)
-    .eq('status', 'pending');
+  try {
+    console.log(`[Orders] Sending order ${orderId} to kitchen...`);
 
-  await supabase
-    .from('orders')
-    .update({ status: 'sent_to_kitchen' })
-    .eq('id', orderId);
+    // Update order items status
+    const { error: itemsError, data: itemsData } = await supabase
+      .from('order_items')
+      .update({ status: 'sent_to_kitchen', sent_to_kitchen_at: now })
+      .eq('order_id', orderId)
+      .eq('status', 'pending');
 
-  return { success: true };
+    if (itemsError) {
+      console.error(`[Orders] Error updating order items for ${orderId}:`, itemsError);
+      return { error: 'Sipariş öğeleri güncellenemedi' };
+    }
+
+    console.log(`[Orders] Updated order items for ${orderId}`);
+
+    // Update order status
+    const { error: orderError, data: orderData } = await supabase
+      .from('orders')
+      .update({ status: 'sent_to_kitchen' })
+      .eq('id', orderId);
+
+    if (orderError) {
+      console.error(`[Orders] Error updating order ${orderId}:`, orderError);
+      return { error: 'Sipariş güncellenemedi' };
+    }
+
+    console.log(`[Orders] Successfully sent order ${orderId} to kitchen`);
+    return { success: true };
+  } catch (err) {
+    console.error(`[Orders] Unexpected error in sendToKitchen:`, err);
+    return { error: 'Beklenmeyen bir hata oluştu' };
+  }
 }
 
 export async function updateOrderItemStatus(itemId: string, status: string) {
